@@ -1,14 +1,13 @@
 /* Inhalte des Piloten als Daten, getrennt vom App-Code (Inhaltsmodell aus der Projektbeschreibung).
-   Baustein-Typen: text, frage (Wissenstest, wird gespeichert), mythos, auswahl und selbsttest (verschlüsselt, nur für die Person lesbar), aufgabe. */
+   Baustein-Typen: text, frage (wird gespeichert; mit thema = Angabe ohne richtig oder falsch, sonst Wissenstest), mythos, auswahl und selbsttest (verschlüsselt, nur für die Person lesbar), aufgabe. */
 window.PILOT_INHALTE = {
   stand: 'Dezember 2026',
 
   quellen: {
-    bigthree: { titel: 'Fragen zu Inflation und Risiko angelehnt an die Wissensfragen nach Lusardi & Mitchell („Big Three“), zusammengefasst beim U.S. Bureau of Labor Statistics', url: 'https://www.bls.gov/opub/mlr/2015/beyond-bls/pdf/gender-gap-in-financial-literacy-transcends-national-borders.pdf' },
+    bigthree: { titel: 'Frage zur Inflation angelehnt an die Wissensfragen nach Lusardi & Mitchell („Big Three“), zusammengefasst beim U.S. Bureau of Labor Statistics', url: 'https://www.bls.gov/opub/mlr/2015/beyond-bls/pdf/gender-gap-in-financial-literacy-transcends-national-borders.pdf' },
     notgroschen: { titel: 'Verbraucherzentrale: Notgroschen aufs Tagesgeldkonto', url: 'https://www.verbraucherzentrale.de/laura-zieht-aus/sparen' },
     bnpl: { titel: 'Verbraucherzentrale: Buy now, pay later', url: 'https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinedienste/buy-now-pay-later-schuldenfalle-oder-moderner-rechnungskauf-75599' },
-    schufa: { titel: 'Verbraucherzentrale: So verlangen Sie Auskunft bei Schufa & Co.', url: 'https://www.verbraucherzentrale.de/wissen/digitale-welt/datenschutz/so-verlangen-sie-auskunft-bei-schufa-co-12756' },
-    bibb: { titel: 'Bundesinstitut für Berufsbildung: Mindestausbildungsvergütung 2027', url: 'https://www.bibb.de/de/pressemitteilung_229684.php' },
+    gehalt: { titel: 'Rentenblicker (Deutsche Rentenversicherung): Azubi-Gehalt, brutto und netto', url: 'https://www.rentenblicker.de/check-das/azubi-gehalt-ausbildungsverguetung-erhoehung/' },
     jugend: { titel: 'Bankenverband (Interessenverband): Jugendstudie 2024, 700 Befragte von 14 bis 24', url: 'https://bankenverband.de/files/2024-11/2024%2011%2013%20Jugendstudie%202024_Auswahl_Finanzwissen_Finanzbildung-final.pdf' },
     kaiser: { titel: 'Kaiser, Lusardi, Menkhoff & Urban (2022), Journal of Financial Economics', url: 'https://www.nber.org/papers/w27057' },
     puffer: { titel: 'Ruberton, Gladstone & Lyubomirsky (2016), Emotion', url: 'https://www.repository.cam.ac.uk/bitstream/1810/255023/1/Ruberton_et_al-2016-Emotion-AM.pdf' },
@@ -21,25 +20,29 @@ window.PILOT_INHALTE = {
       id: 'm0', nr: 0, titel: 'Warum Geld Freiheit ist', ziel: 'Finde heraus, wofür du dein Geld eigentlich willst.',
       einheiten: [
         {
-          id: 'm0-e1', titel: 'Startcheck', dauer: 4, test: 'vorher', quellen: ['notgroschen', 'bnpl', 'schufa', 'bibb', 'bigthree'],
+          id: 'm0-e1', titel: 'Startcheck', dauer: 4, test: 'vorher', quellen: ['notgroschen', 'bnpl', 'gehalt', 'bigthree'],
           bausteine: [
-            { typ: 'text', titel: 'Sechs Fragen vorab', absaetze: [
-              'Kein Test, bei dem du durchfallen kannst. Wir wollen sehen, ob der Kurs etwas bringt. Deshalb kommen dieselben Fragen am Ende noch einmal.',
-              '„Weiß ich nicht“ ist eine richtig gute Antwort, wenn sie stimmt. Bitte nicht googeln, und rechnen musst du auch nichts.' ] },
+            { typ: 'text', titel: 'Acht kurze Fragen vorab', absaetze: [
+              'Erst geht es um dich und darum, was du gerade brauchst. Danach kommen vier Wissensfragen. Durchfallen kannst du nicht.',
+              'Die Wissensfragen kommen am Ende noch einmal, damit wir sehen, ob der Kurs etwas bringt. „Weiß ich nicht“ ist eine richtig gute Antwort, wenn sie stimmt. Bitte nicht googeln.' ] },
+            { typ: 'frage', thema: 'situation', id: 'situation', kurz: 'Was sie gerade machen', titel: 'Was machst du gerade?',
+              optionen: [[1, 'Ich bin mit der Schule fertig und überlege oder warte noch'], [2, 'Ausbildung'], [3, 'Studium'], [4, 'FSJ, BFD oder Auslandszeit'], [5, 'Arbeiten'], [6, 'Noch Schule'], [7, 'Etwas anderes'], [0, 'Möchte ich nicht sagen']] },
+            { typ: 'frage', thema: 'situation', id: 'geldquelle', kurz: 'Woher ihr Geld vor allem kommt', titel: 'Woher kommt dein Geld im Moment vor allem?',
+              optionen: [[1, 'Ausbildung oder fester Job'], [2, 'Nebenjob'], [3, 'Eltern oder Familie'], [4, 'BAföG, Stipendium oder Kredit fürs Studium'], [5, 'Erspartes'], [6, 'Etwas anderes'], [0, 'Möchte ich nicht sagen']] },
+            { typ: 'frage', thema: 'bedarf', id: 'bedarf', kurz: 'Welches Thema sie am meisten beschäftigt', titel: 'Welches Geldthema beschäftigt dich gerade am meisten?',
+              optionen: [[1, 'Mit dem Geld durch den Monat kommen'], [2, 'Etwas ansparen'], [3, 'Steuererklärung'], [4, 'Versicherungen'], [5, 'Miete und erste eigene Wohnung'], [6, 'Schulden und Ratenkauf'], [7, 'Geld anlegen, zum Beispiel in ETFs'], [8, 'Gerade keins davon'], [0, 'Möchte ich nicht sagen']] },
+            { typ: 'frage', thema: 'bedarf', id: 'sicherheit', kurz: 'Wie sicher sie sich fühlen', titel: 'Wie sicher fühlst du dich beim Thema Geld?',
+              optionen: [[1, 'Gar nicht sicher'], [2, 'Eher unsicher'], [3, 'Eher sicher'], [4, 'Sehr sicher'], [0, 'Möchte ich nicht sagen']] },
             { typ: 'frage', id: 'notgroschen', kurz: 'Notgroschen', titel: 'Du sparst für Notfälle, zum Beispiel für ein kaputtes Handy. Wo ist das Geld am besten aufgehoben?',
               optionen: [[1, 'In Aktien, damit es wächst'], [2, 'Auf einem Tagesgeldkonto'], [3, 'Für ein paar Jahre fest angelegt'], [9, 'Weiß ich nicht']] },
             { typ: 'frage', id: 'spaeterzahlen', kurz: 'Später bezahlen', titel: 'Du kaufst online mit „Später bezahlen“ und verpasst die Frist. Womit musst du rechnen?',
               optionen: [[1, 'Der Kauf wird einfach storniert'], [2, 'Mit nichts, dafür ist die Funktion ja da'], [3, 'Mit Mahnungen und zusätzlichen Kosten'], [9, 'Weiß ich nicht']] },
-            { typ: 'frage', id: 'schufa', kurz: 'SCHUFA', titel: 'Was kannst du bei der SCHUFA kostenlos machen?',
-              optionen: [[1, 'Nachfragen, was über dich gespeichert ist'], [2, 'Einträge löschen lassen, die dir nicht gefallen'], [3, 'Nachsehen, ob Freund:innen Schulden haben'], [9, 'Weiß ich nicht']] },
-            { typ: 'frage', id: 'ausbildung', kurz: 'Ausbildungsgehalt', titel: 'Wer bestimmt, wie viel du in einer Ausbildung im Betrieb mindestens verdienst?',
-              optionen: [[1, 'Allein der Betrieb'], [2, 'Gesetz oder Tarifvertrag'], [3, 'Die Berufsschule'], [9, 'Weiß ich nicht']] },
+            { typ: 'frage', id: 'gehalt', kurz: 'Brutto und netto', titel: 'Dein erstes Gehalt kommt, aber es ist weniger als im Vertrag steht. Was ist der häufigste Grund?',
+              optionen: [[1, 'Beiträge für Krankenkasse, Rente und Co. gehen vorher ab'], [2, 'Die Bank behält eine Gebühr ein'], [3, 'Der Betrieb behält am Anfang eine Sicherheit ein'], [9, 'Weiß ich nicht']] },
             { typ: 'frage', id: 'inflation', kurz: 'Inflation', titel: 'Alles wird teurer, und dein Erspartes liegt ohne Zinsen auf dem Konto. Was passiert damit?',
               optionen: [[1, 'Nichts, es bleibt ja gleich viel'], [2, 'Die Bank gleicht das aus'], [3, 'Ich kann mir davon weniger kaufen'], [9, 'Weiß ich nicht']] },
-            { typ: 'frage', id: 'streuung', kurz: 'Risiko streuen', titel: 'Stimmt das? „Die Aktie einer einzelnen Firma ist meist sicherer als ein Fonds mit vielen Aktien.“',
-              optionen: [[1, 'Stimmt'], [2, 'Stimmt nicht'], [9, 'Weiß ich nicht']] },
             { typ: 'text', titel: 'Das war’s schon', absaetze: [
-              'Die Auflösung verraten wir noch nicht, sonst wäre der Vergleich am Ende unfair. Die Themen kommen alle im Kurs vor.' ] }
+              'Die Lösungen der Wissensfragen verraten wir noch nicht, sonst wäre der Vergleich am Ende unfair. Die Themen dieser vier Fragen kommen alle im Kurs vor.' ] }
           ]
         },
         {

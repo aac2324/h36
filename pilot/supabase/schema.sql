@@ -26,7 +26,7 @@ create table pilot.einwilligungen (
   person        uuid primary key references pilot.personen on delete cascade,
   textversion   text not null check (textversion ~ '^[0-9a-z.-]{1,40}$'),
   zugestimmt_am timestamptz not null default now(),
-  mindestens_16 boolean not null check (mindestens_16),
+  mindestens_18 boolean not null check (mindestens_18),
   auswertung    boolean not null check (auswertung),
   gespraech     boolean not null default false
 );
@@ -43,11 +43,13 @@ create table pilot.fortschritt (
   primary key (person, einheit)
 );
 
--- Antworten sind Nummern der Auswahloptionen, nie Text. 9 = "Weiß ich nicht".
+-- Antworten sind Nummern der Auswahloptionen, nie Text.
+-- Wissensfragen (richtig gesetzt): 9 = "Weiß ich nicht". Angaben (richtig leer): 0 = "Möchte ich nicht sagen".
 create table pilot.fragen (id text primary key, max_antwort int not null, richtig int);
 insert into pilot.fragen values
-  ('notgroschen', 3, 2), ('spaeterzahlen', 3, 3), ('schufa', 3, 1),
-  ('ausbildung', 3, 2), ('inflation', 3, 3), ('streuung', 2, 2), ('empfehlung', 10, null);
+  ('situation', 7, null), ('geldquelle', 6, null), ('bedarf', 8, null), ('sicherheit', 4, null),
+  ('notgroschen', 3, 2), ('spaeterzahlen', 3, 3), ('gehalt', 3, 1), ('inflation', 3, 3),
+  ('empfehlung', 10, null);
 
 create table pilot.antworten (
   person        uuid not null references pilot.personen on delete cascade,
@@ -118,7 +120,7 @@ begin
   return jsonb_build_object(
     'gueltig', true,
     'einwilligung', (select jsonb_build_object('textversion', textversion, 'zugestimmt_am', zugestimmt_am,
-                       'mindestens_16', mindestens_16, 'auswertung', auswertung, 'gespraech', gespraech)
+                       'mindestens_18', mindestens_18, 'auswertung', auswertung, 'gespraech', gespraech)
                      from pilot.einwilligungen where person = v),
     'letzte_aktivitaet', (select letzte_aktivitaet from pilot.personen where id = v),
     'fortschritt', coalesce((select jsonb_agg(jsonb_build_object('einheit', einheit, 'begonnen', begonnen, 'fertig', fertig) order by begonnen)
@@ -128,16 +130,16 @@ begin
     'eintraege', (select inhalt from pilot.eintraege where person = v));
 end $$;
 
-create function public.pilot_einwilligen(p_anmeldung text, p_textversion text, p_mindestens_16 boolean,
+create function public.pilot_einwilligen(p_anmeldung text, p_textversion text, p_mindestens_18 boolean,
                                          p_auswertung boolean, p_gespraech boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v uuid := pilot.person(p_anmeldung);
 begin
   if v is null then raise exception 'kein_zugang' using errcode = 'P0001'; end if;
-  if p_mindestens_16 is not true or p_auswertung is not true then
+  if p_mindestens_18 is not true or p_auswertung is not true then
     raise exception 'einwilligung_unvollstaendig' using errcode = 'P0001';
   end if;
-  insert into pilot.einwilligungen (person, textversion, mindestens_16, auswertung, gespraech)
+  insert into pilot.einwilligungen (person, textversion, mindestens_18, auswertung, gespraech)
   values (v, p_textversion, true, true, coalesce(p_gespraech, false))
   on conflict (person) do nothing;
 end $$;
@@ -152,7 +154,7 @@ begin
   update pilot.personen set letzte_aktivitaet = now() where id = v;
 end $$;
 
--- p_antworten: {"schufa": 1, "inflation": 9}. Die erste Antwort zählt.
+-- p_antworten: {"situation": 2, "inflation": 9}. Die erste Antwort zählt.
 create function public.pilot_antworten(p_anmeldung text, p_zeitpunkt text, p_antworten jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v uuid := pilot.person_mit_einwilligung(p_anmeldung);

@@ -38,7 +38,7 @@
     function zahl(feld, id) { return dabei.filter(function (p) { return p[feld].indexOf(id) >= 0; }).length; }
     var durch = dabei.filter(function (p) { return p.fertig.length === einheiten.length; }).length;
     var still = dabei.filter(function (p) { return p.fertig.length < einheiten.length && p.letzte_aktivitaet && Date.now() - new Date(p.letzte_aktivitaet) > 7 * 864e5; });
-    var fragen = {}; einheiten.forEach(function (e) { e.bausteine.forEach(function (b) { if (b.typ === 'frage') fragen[b.id] = b.kurz; }); });
+    var fragen = {}, angaben = []; einheiten.forEach(function (e) { e.bausteine.forEach(function (b) { if (b.typ === 'frage' && !b.thema) fragen[b.id] = b.kurz; if (b.thema) angaben.push(b); }); });
     var getestet = dabei.filter(function (p) { return p.antworten.some(function (a) { return a.zeitpunkt === 'vorher'; }); });
     function kachel(w, t) { return h('div', { class: 'kachel' }, h('strong', null, String(w)), h('span', null, t)); }
     function balken(a, b, von) {
@@ -63,8 +63,20 @@
         return h('div', { class: 'verlauf-zeile' }, h('span', null, 'Modul ' + e.modul_nr + ' · ' + e.titel), balken(f, b - f, n), h('span', { class: 'wertzahl' }, f + ' fertig' + (b - f ? ', ' + (b - f) + ' offen' : '')));
       })),
 
-      h('h2', null, 'Startcheck'),
-      h('p', { class: 'klein' }, getestet.length + ' Personen haben ihn gemacht. Bei so wenigen zählen die absoluten Zahlen, nicht Prozente.'),
+      h('h2', null, 'Wer mitmacht und was gebraucht wird'),
+      h('p', { class: 'klein' }, 'Aus dem Startcheck von ' + getestet.length + ' Personen. Antworten, die niemand gewählt hat, fehlen hier.'),
+      angaben.map(function (b) {
+        var gruppen = b.optionen.map(function (o) {
+          return [o[1], getestet.filter(function (p) { return p.antworten.some(function (a) { return a.zeitpunkt === 'vorher' && a.frage === b.id && a.antwort === o[0]; }); }).length];
+        }).filter(function (g) { return g[1]; });
+        if (b.id !== 'sicherheit') gruppen.sort(function (x, y) { return y[1] - x[1]; });
+        return h('section', { class: 'angabe' }, h('h3', null, b.kurz), h('div', { class: 'verlauf' }, gruppen.map(function (g) {
+          return h('div', { class: 'verlauf-zeile' }, h('span', null, g[0]), balken(g[1], 0, getestet.length), h('span', { class: 'wertzahl' }, String(g[1])));
+        })));
+      }),
+
+      h('h2', null, 'Was sie schon wissen'),
+      h('p', { class: 'klein' }, getestet.length + ' Personen haben die Wissensfragen beantwortet. Bei so wenigen zählen die absoluten Zahlen, nicht Prozente.'),
       h('div', { class: 'verlauf' }, Object.keys(fragen).map(function (f) {
         var a = getestet.map(function (p) { return p.antworten.filter(function (x) { return x.zeitpunkt === 'vorher' && x.frage === f; })[0]; }).filter(Boolean);
         var r = a.filter(function (x) { return x.richtig; }).length, w = a.filter(function (x) { return x.antwort === 9; }).length;
@@ -73,7 +85,7 @@
 
       h('h2', null, 'Alle Codes'),
       h('div', { class: 'tabelle' }, h('table', null,
-        h('thead', null, h('tr', null, ['Code', 'Fortschritt', 'Zuletzt aktiv', 'Startcheck', 'Gespräch', ''].map(function (t) { return h('th', { scope: 'col' }, t || h('span', { class: 'nur-vorlesen' }, 'Löschen')); }))),
+        h('thead', null, h('tr', null, ['Code', 'Fortschritt', 'Zuletzt aktiv', 'Wissen', 'Gespräch', ''].map(function (t) { return h('th', { scope: 'col' }, t || h('span', { class: 'nur-vorlesen' }, 'Löschen')); }))),
         h('tbody', null, alle.map(function (p) {
           var v = p.antworten.filter(function (a) { return a.zeitpunkt === 'vorher'; });
           var weg = h('button', { class: 'textknopf', type: 'button', 'aria-label': name(p.nr) + ' löschen', onclick: function () {

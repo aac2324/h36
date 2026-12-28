@@ -118,8 +118,8 @@
     zeige(h('div', { class: 'wrap schmal seite' },
       h('h1', null, 'Bevor du startest'),
       h('p', { class: 'lead' }, 'Du testest den Lebensführerschein als eine der ersten Personen. Damit wir ihn verbessern können, möchten wir sehen, wie du ihn nutzt. Dafür brauchen wir dein Okay.'),
-      haken(alter, 'Ich bin mindestens 16 Jahre alt.', '(Pflicht)'),
-      haken(auswertung, 'Ich bin einverstanden, dass das Lebensführerschein-Team meinen Lernfortschritt, meine letzte Aktivität, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Meine persönlichen Einträge werden verschlüsselt gespeichert, das Team kann sie nicht lesen. Ich weiß, dass der Code mir zugeordnet werden kann.', '(Pflicht)'),
+      haken(alter, 'Ich bin mindestens 18 Jahre alt.', '(Pflicht)'),
+      haken(auswertung, 'Ich bin einverstanden, dass das Lebensführerschein-Team meinen Lernfortschritt, meine letzte Aktivität, meine Angaben zu meiner Situation und zu meinem Bedarf, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Meine persönlichen Einträge werden verschlüsselt gespeichert, das Team kann sie nicht lesen. Ich weiß, dass der Code mir zugeordnet werden kann.', '(Pflicht)'),
       haken(gespraech, 'Ich will für ein kurzes Gespräch über meine Erfahrungen kontaktiert werden.', '(Freiwillig)'),
       h('p', null, 'Mitmachen ist freiwillig. Du kannst deine Einwilligung jederzeit widerrufen, ohne Nachteile: unter „Deine Daten“ oder mit einer Nachricht an kontakt@h36.group. Alle Details stehen im ', h('a', { href: '#datenschutz', onclick: function (e) { e.preventDefault(); rechtstext('datenschutz', function () { app.replaceChildren(hier); window.scrollTo(0, 0); }); } }, 'Datenschutzhinweis'), '.'),
       info,
@@ -296,7 +296,7 @@
         zeile('Einwilligung', datum(e.zugestimmt_am) + (e.gespraech ? ', Gespräch erlaubt' : ', kein Gespräch')),
         zeile('Letzte Aktivität', datum(stand.letzte_aktivitaet)),
         zeile('Einheiten', stand.fortschritt.length ? h('ul', null, stand.fortschritt.map(function (f) { return h('li', null, einheiten[f.einheit].titel + (f.fertig ? ': abgeschlossen' : ': angefangen')); })) : 'noch keine'),
-        zeile('Wissensfragen', stand.antworten.length ? h('ul', null, stand.antworten.map(function (a) {
+        zeile('Startcheck', stand.antworten.length ? h('ul', null, stand.antworten.map(function (a) {
           var o = fragen[a.frage] && fragen[a.frage].optionen.filter(function (x) { return x[0] === a.antwort; })[0];
           return h('li', null, (fragen[a.frage] ? fragen[a.frage].titel : a.frage) + ' Deine Antwort: ' + (o ? o[1] : a.antwort));
         })) : 'noch keine')),
