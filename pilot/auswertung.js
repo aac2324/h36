@@ -38,7 +38,7 @@
     function zahl(feld, id) { return dabei.filter(function (p) { return p[feld].indexOf(id) >= 0; }).length; }
     var durch = dabei.filter(function (p) { return p.fertig.length === einheiten.length; }).length;
     var still = dabei.filter(function (p) { return p.fertig.length < einheiten.length && p.letzte_aktivitaet && Date.now() - new Date(p.letzte_aktivitaet) > 7 * 864e5; });
-    var fragen = { zins: 'Zinsen', inflation: 'Inflation', streuung: 'Risiko streuen' };
+    var fragen = {}; einheiten.forEach(function (e) { e.bausteine.forEach(function (b) { if (b.typ === 'frage') fragen[b.id] = b.kurz; }); });
     var getestet = dabei.filter(function (p) { return p.antworten.some(function (a) { return a.zeitpunkt === 'vorher'; }); });
     function kachel(w, t) { return h('div', { class: 'kachel' }, h('strong', null, String(w)), h('span', null, t)); }
     function balken(a, b, von) {
@@ -82,7 +82,7 @@
           } }, 'Löschen');
           return h('tr', null, h('th', { scope: 'row' }, name(p.nr)),
             h('td', null, p.zugestimmt_am ? h('span', { class: 'punkte', role: 'img', 'aria-label': p.fertig.length + ' von ' + einheiten.length + ' fertig' }, einheiten.map(function (e) { return h('span', { class: p.fertig.indexOf(e.id) >= 0 ? 'fertig' : p.begonnen.indexOf(e.id) >= 0 ? 'offen' : '' }); })) : 'noch nicht zugestimmt'),
-            h('td', null, her(p.letzte_aktivitaet)), h('td', null, v.length ? v.filter(function (a) { return a.richtig; }).length + ' von 3' : '–'), h('td', null, p.zugestimmt_am ? (p.gespraech ? 'ja' : 'nein') : '–'), h('td', null, weg));
+            h('td', null, her(p.letzte_aktivitaet)), h('td', null, v.length ? v.filter(function (a) { return a.richtig; }).length + ' von ' + Object.keys(fragen).length : '–'), h('td', null, p.zugestimmt_am ? (p.gespraech ? 'ja' : 'nein') : '–'), h('td', null, weg));
         })))),
       h('p', { class: 'klein' }, 'Fehlt eine Nummer, hat die Person ihre Daten gelöscht. Dann lösch sie bitte auch aus deiner Liste mit Namen und Codes.'),
 

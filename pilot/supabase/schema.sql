@@ -46,7 +46,8 @@ create table pilot.fortschritt (
 -- Antworten sind Nummern der Auswahloptionen, nie Text. 9 = "Weiß ich nicht".
 create table pilot.fragen (id text primary key, max_antwort int not null, richtig int);
 insert into pilot.fragen values
-  ('zins', 3, 1), ('inflation', 3, 3), ('streuung', 2, 2), ('empfehlung', 10, null);
+  ('notgroschen', 3, 2), ('spaeterzahlen', 3, 3), ('schufa', 3, 1),
+  ('ausbildung', 3, 2), ('inflation', 3, 3), ('streuung', 2, 2), ('empfehlung', 10, null);
 
 create table pilot.antworten (
   person        uuid not null references pilot.personen on delete cascade,
@@ -143,7 +144,7 @@ begin
   update pilot.personen set letzte_aktivitaet = now() where id = v;
 end $$;
 
--- p_antworten: {"zins": 1, "inflation": 9}. Die erste Antwort zählt.
+-- p_antworten: {"schufa": 1, "inflation": 9}. Die erste Antwort zählt.
 create function public.pilot_antworten(p_code text, p_zeitpunkt text, p_antworten jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v uuid := pilot.person_mit_einwilligung(p_code);

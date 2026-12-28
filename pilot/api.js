@@ -41,15 +41,15 @@
 
   function demo() {
     var ids = []; window.PILOT_INHALTE.module.forEach(function (m) { m.einheiten.forEach(function (e) { ids.push(e.id); }); });
-    var richtig = { zins: 1, inflation: 3, streuung: 2 };
+    var richtig = { notgroschen: 2, spaeterzahlen: 3, schufa: 1, ausbildung: 2, inflation: 3, streuung: 2 };
     function norm(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     function vor(tage) { return new Date(Date.now() - tage * 864e5).toISOString(); }
-    // Beispielpersonen: [abgeschlossen, begonnen, Antworten zins/inflation/streuung, Tage seit Aktivität, Gespräch]
+    // Beispielpersonen: [abgeschlossen, begonnen, Antworten in der Reihenfolge von "richtig", Tage seit Aktivität, Gespräch]
     var leute = [
       [0, 0, null, null, false, 'TESTTEST2345'],
-      [5, 5, [1, 3, 9], 0.2, true], [5, 5, [1, 3, 2], 1, false], [4, 5, [1, 9, 9], 2, true], [3, 4, [1, 3, 1], 1, false],
-      [3, 3, [9, 3, 9], 8, true], [2, 3, [1, 1, 2], 3, false], [5, 5, [1, 3, 2], 4, true], [1, 2, [2, 9, 9], 9, false],
-      [1, 1, [1, 3, 9], 11, true], [4, 4, [1, 3, 2], 2, false], [0, 1, null, 6, false], [0, 0, null, null, false]
+      [5, 5, [2, 3, 9, 2, 3, 9], 0.2, true], [5, 5, [2, 3, 1, 2, 3, 2], 1, false], [4, 5, [2, 3, 9, 9, 3, 9], 2, true], [3, 4, [1, 3, 1, 2, 3, 1], 1, false],
+      [3, 3, [9, 3, 9, 1, 3, 9], 8, true], [2, 3, [2, 1, 2, 9, 1, 2], 3, false], [5, 5, [2, 3, 1, 2, 3, 2], 4, true], [1, 2, [3, 3, 9, 1, 9, 9], 9, false],
+      [1, 1, [2, 3, 9, 1, 3, 9], 11, true], [4, 4, [2, 3, 1, 9, 3, 2], 2, false], [0, 1, null, 6, false], [0, 0, null, null, false]
     ].map(function (l, i) {
       var p = { nr: i + 1, code: l[5] || ('X' + i), einwilligung: null, letzte: null, fortschritt: {}, antworten: [] };
       if (l[3] !== null) {
@@ -57,7 +57,7 @@
         p.letzte = vor(l[3]);
         ids.forEach(function (id, k) { if (k < l[1]) p.fortschritt[id] = { begonnen: vor(12 - k), fertig: k < l[0] ? vor(12 - k) : null }; });
       }
-      if (l[2]) ['zins', 'inflation', 'streuung'].forEach(function (f, k) { p.antworten.push({ zeitpunkt: 'vorher', frage: f, antwort: l[2][k], am: vor(12) }); });
+      if (l[2]) Object.keys(richtig).forEach(function (f, k) { p.antworten.push({ zeitpunkt: 'vorher', frage: f, antwort: l[2][k], am: vor(12) }); });
       return p;
     });
     var naechste = leute.length + 1;
