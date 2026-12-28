@@ -1,11 +1,12 @@
 # H36 Websites
 
-Zwei statische Seiten, ohne Build-Schritt:
+Statische Seiten, ohne Build-Schritt:
 
 | Ordner   | Domain           |
 |----------|------------------|
 | `h36/`   | h36.group        |
 | `lernen/`| lernen.h36.group |
+| `pilot/` | pilot.h36.group (noch nicht eingerichtet, siehe `pilot/README.md`) |
 
 ## Hosting auf Vercel
 
