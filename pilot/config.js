@@ -6,5 +6,5 @@ window.PILOT_CONFIG = {
   modus: 'demo',
   url: '',          // z. B. https://abcdefgh.supabase.co
   schluessel: '',   // sb_publishable_…
-  textversion: 'entwurf-2026-12-28.2'   // bei jeder Änderung an Hinweis oder Einwilligung hochzählen
+  textversion: 'entwurf-2026-12-28.3'   // bei jeder Änderung an Hinweis oder Einwilligung hochzählen
 };
