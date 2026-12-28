@@ -28,28 +28,36 @@
   };
   function meldung(e) { return fehlertext[e && e.art] || fehlertext.server; }
 
-  /* ---------- Speicher auf dem Gerät ----------
-     Ohne Häkchen „angemeldet bleiben“ ist nach dem Schließen des Tabs alles weg. */
-  var ram = {};
+  /* ---------- Schlüssel auf dem Gerät ----------
+     Nur der Schlüssel aus dem Code liegt im Browser, keine Einträge.
+     Ohne Häkchen „angemeldet bleiben“ ist er nach dem Schließen des Tabs weg. */
   var geraet = {
-    dauerhaft: false,
-    ort: function () { return this.dauerhaft ? window.localStorage : window.sessionStorage; },
-    lies: function (k) {
-      try { var v = sessionStorage.getItem('pilot.' + k) || localStorage.getItem('pilot.' + k); return v ? JSON.parse(v) : (ram[k] || null); }
-      catch (e) { return ram[k] || null; }
-    },
-    setz: function (k, v) { ram[k] = v; try { this.ort().setItem('pilot.' + k, JSON.stringify(v)); } catch (e) { /* privater Modus */ } },
-    leeren: function () {
-      ram = {};
-      ['code', 'warum', 'muster'].forEach(function (k) { try { sessionStorage.removeItem('pilot.' + k); localStorage.removeItem('pilot.' + k); } catch (e) { /* egal */ } });
-    }
+    lies: function () { try { return sessionStorage.getItem('pilot.schluessel') || localStorage.getItem('pilot.schluessel'); } catch (e) { return null; } },
+    merke: function (dauerhaft) { try { (dauerhaft ? localStorage : sessionStorage).setItem('pilot.schluessel', zugang.haupt); } catch (e) { /* privater Modus */ } },
+    leeren: function () { try { sessionStorage.removeItem('pilot.schluessel'); localStorage.removeItem('pilot.schluessel'); } catch (e) { /* egal */ } }
   };
-  try { geraet.dauerhaft = !!localStorage.getItem('pilot.code'); } catch (e) { /* egal */ }
 
-  var code = null, stand = null;
+  /* ---------- Persönliche Einträge, verschlüsselt mit dem Schlüssel aus dem Code ---------- */
+  var zugang = null, stand = null, eintraege = {}, geaendert = {};
+  function merk(k, v) { eintraege[k] = v; geaendert[k] = true; }
+  function sichern() {
+    if (!Object.keys(geaendert).length) return Promise.resolve();
+    // Erst den aktuellen Stand holen, damit ein zweites Gerät nichts verliert
+    return neuLaden().then(function () { return window.PILOT_TRESOR.zu(zugang.key, eintraege); })
+      .then(function (t) { return API.eintraege(zugang.anmeldung, t); }).then(function () { geaendert = {}; });
+  }
   function status(id) { return stand.fortschritt.filter(function (f) { return f.einheit === id; })[0]; }
   function fertig(id) { var s = status(id); return !!(s && s.fertig); }
-  function neuLaden() { return API.stand(code).then(function (s) { if (!s.gueltig) { var e = new Error(); e.art = 'kein_zugang'; throw e; } stand = s; }); }
+  function neuLaden() {
+    return API.stand(zugang.anmeldung).then(function (s) {
+      if (!s.gueltig) { var e = new Error(); e.art = 'kein_zugang'; throw e; }
+      return window.PILOT_TRESOR.auf(zugang.key, s.eintraege).then(function (neu) {
+        Object.keys(geaendert).forEach(function (k) { neu[k] = eintraege[k]; });
+        eintraege = neu; stand = s;
+      });
+    });
+  }
+  function abmelden() { geraet.leeren(); zugang = stand = null; eintraege = {}; geaendert = {}; }
 
   function zeige() {
     app.replaceChildren.apply(app, arguments);
@@ -82,12 +90,13 @@
       ev.preventDefault();
       if (feld.value.replace(/[^A-Za-z0-9]/g, '').length < 12) { info.textContent = 'Der Code hat 12 Zeichen. Schau noch mal nach.'; feld.focus(); return; }
       los.disabled = true; info.textContent = '';
-      API.stand(feld.value).then(function (s) {
-        if (!s.gueltig) { info.textContent = 'Diesen Code kennen wir nicht. Prüf ihn noch mal oder schreib uns an kontakt@h36.group.'; feld.focus(); return; }
-        code = feld.value; stand = s;
+      window.PILOT_TRESOR.ausCode(feld.value).then(function (z) { zugang = z; return neuLaden(); }).then(function () {
         // Erst mit Einwilligung wird etwas auf dem Gerät gemerkt
-        if (s.einwilligung) { merken(bleib.checked); geh('start'); } else einwilligung(bleib.checked);
-      }).catch(function (e) { info.textContent = meldung(e); }).then(function () { los.disabled = false; });
+        if (stand.einwilligung) { geraet.merke(bleib.checked); geh('start'); } else einwilligung(bleib.checked);
+      }).catch(function (e) {
+        abmelden();
+        if (e.art === 'kein_zugang') { info.textContent = 'Diesen Code kennen wir nicht. Prüf ihn noch mal oder schreib uns an kontakt@h36.group.'; feld.focus(); } else info.textContent = meldung(e);
+      }).then(function () { los.disabled = false; });
     } },
       h('div', { class: 'ausweis-kopf' }, h('strong', null, 'Lebensführerschein'), h('span', null, 'Pilot Finanzen')),
       h('div', { class: 'ausweis-feld' }, h('label', { for: 'code' }, 'Dein Zugangscode'), feld, info),
@@ -100,7 +109,6 @@
       C.modus === 'demo' && h('p', { class: 'demo-code' }, 'Zum Ausprobieren: ', h('button', { type: 'button', class: 'textknopf', onclick: function () { feld.value = 'TEST-TEST-2345'; feld.focus(); } }, 'Code TEST-TEST-2345 einsetzen')),
       h('p', null, 'Name oder E-Mail brauchen wir hier nicht. Was wir speichern, steht im ', h('a', { href: '#datenschutz' }, 'Datenschutzhinweis'), '.'))));
   }
-  function merken(dauerhaft) { geraet.dauerhaft = dauerhaft; geraet.setz('code', code); }
 
   /* ---------- Einwilligung ---------- */
   function einwilligung(dauerhaft) {
@@ -111,7 +119,7 @@
       h('h1', null, 'Bevor du startest'),
       h('p', { class: 'lead' }, 'Du testest den Lebensführerschein als eine der ersten Personen. Damit wir ihn verbessern können, möchten wir sehen, wie du ihn nutzt. Dafür brauchen wir dein Okay.'),
       haken(alter, 'Ich bin mindestens 16 Jahre alt.', '(Pflicht)'),
-      haken(auswertung, 'Ich bin einverstanden, dass das Lebensführerschein-Team meinen Lernfortschritt, meine letzte Aktivität, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Ich weiß, dass der Code mir zugeordnet werden kann.', '(Pflicht)'),
+      haken(auswertung, 'Ich bin einverstanden, dass das Lebensführerschein-Team meinen Lernfortschritt, meine letzte Aktivität, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Meine persönlichen Einträge werden verschlüsselt gespeichert, das Team kann sie nicht lesen. Ich weiß, dass der Code mir zugeordnet werden kann.', '(Pflicht)'),
       haken(gespraech, 'Ich will für ein kurzes Gespräch über meine Erfahrungen kontaktiert werden.', '(Freiwillig)'),
       h('p', null, 'Mitmachen ist freiwillig. Du kannst deine Einwilligung jederzeit widerrufen, ohne Nachteile: unter „Deine Daten“ oder mit einer Nachricht an kontakt@h36.group. Alle Details stehen im ', h('a', { href: '#datenschutz', onclick: function (e) { e.preventDefault(); rechtstext('datenschutz', function () { app.replaceChildren(hier); window.scrollTo(0, 0); }); } }, 'Datenschutzhinweis'), '.'),
       info,
@@ -119,16 +127,16 @@
         h('button', { class: 'btn btn-primary', type: 'button', onclick: function (ev) {
           if (!alter.checked || !auswertung.checked) { info.textContent = 'Für die Teilnahme brauchen wir die ersten beiden Häkchen.'; return; }
           var b = ev.currentTarget; b.disabled = true; info.textContent = '';
-          API.einwilligen(code, gespraech.checked).then(neuLaden).then(function () { merken(dauerhaft); geh('start'); })
+          API.einwilligen(zugang.anmeldung, gespraech.checked).then(neuLaden).then(function () { geraet.merke(dauerhaft); geh('start'); })
             .catch(function (e) { info.textContent = meldung(e); b.disabled = false; });
         } }, 'Einverstanden, los geht’s'),
-        h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { code = stand = null; anmeldung('Alles klar. Wir haben nichts gespeichert. Falls du es dir anders überlegst, funktioniert dein Code weiter.'); } }, 'Nein, danke'))));
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { abmelden(); anmeldung('Alles klar. Wir haben nichts gespeichert. Falls du es dir anders überlegst, funktioniert dein Code weiter.'); } }, 'Nein, danke'))));
     var hier = app.firstChild;
   }
 
   /* ---------- Startseite ---------- */
   function start() {
-    var naechste = reihenfolge.filter(function (id) { return !fertig(id); })[0], warum = geraet.lies('warum');
+    var naechste = reihenfolge.filter(function (id) { return !fertig(id); })[0], warum = eintraege.warum;
     var n = reihenfolge.filter(fertig).length;
     zeige(
       h('section', { class: 'kopf' }, h('div', { class: 'wrap schmal' },
@@ -138,7 +146,7 @@
         naechste ? h('a', { class: 'btn btn-primary', href: '#' + naechste }, einheiten[naechste].titel + ' · ' + einheiten[naechste].dauer + ' Min.')
           : p('Du bist mit allem durch, was gerade offen ist. Wir sagen dir Bescheid, sobald Modul 2 da ist.'))),
       h('div', { class: 'wrap schmal seite' },
-        warum && warum.length && h('div', { class: 'warum' }, h('h2', null, 'Dein Warum'), h('ul', null, warum.map(function (w) { return h('li', null, w); })), nurGeraet()),
+        warum && warum.length && h('div', { class: 'warum' }, h('h2', null, 'Dein Warum'), h('ul', null, warum.map(function (w) { return h('li', null, w); })), nurDu()),
         I.module.map(function (m) {
           return h('section', { class: 'modul' },
             h('h2', null, h('span', { class: 'num', 'aria-hidden': 'true' }, String(m.nr)), m.titel), p(m.ziel),
@@ -150,18 +158,19 @@
         }),
         h('section', { class: 'modul' }, h('h2', null, 'Kommt noch'), h('ul', { class: 'spaeter' }, I.spaeter.map(function (s) { return h('li', null, s[0] + ' · ' + s[1]); })))));
   }
-  function nurGeraet() { return h('p', { class: 'geraet' }, 'Bleibt auf deinem Gerät'); }
+  function nurDu() { return h('p', { class: 'geraet' }, 'Verschlüsselt, nur für dich lesbar'); }
 
   /* ---------- Einheit ---------- */
   function einheit(id) {
     var e = einheiten[id], schritt = 0, antworten = {}, lokal = {};
     if ((e.test && fertig(id)) || (id !== reihenfolge[0] && !fertig(reihenfolge[0]))) { geh('start'); return; }
     // Beginn merken. Ein Fehler hier hält niemanden auf, am Ende wird ohnehin gespeichert.
-    if (!status(id)) API.einheit(code, id, false).then(neuLaden).catch(function () {});
+    if (!status(id)) API.einheit(zugang.anmeldung, id, false).then(neuLaden).catch(function () {});
 
     function abschluss() {
-      return (e.test ? API.antworten(code, e.test, antworten) : Promise.resolve())
-        .then(function () { return API.einheit(code, id, true); }).then(neuLaden).then(function () { geh('start'); });
+      return sichern()
+        .then(function () { return e.test && API.antworten(zugang.anmeldung, e.test, antworten); })
+        .then(function () { return API.einheit(zugang.anmeldung, id, true); }).then(neuLaden).then(function () { geh('start'); });
     }
     function schirm() {
       var b = e.bausteine[schritt], letzter = schritt === e.bausteine.length - 1;
@@ -201,7 +210,7 @@
         return [h('blockquote', null, b.satz), f, antwort];
       },
       auswahl: function (b, frei) {
-        var gewaehlt = (geraet.lies(b.speicher) || []).slice(), info = h('p', { class: 'klein', role: 'status' });
+        var gewaehlt = (eintraege[b.speicher] || []).slice(), info = h('p', { class: 'klein', role: 'status' });
         frei(gewaehlt.length > 0);
         var felder = b.optionen.map(function (o, i) {
           var f = h('input', { type: 'checkbox', id: b.speicher + i });
@@ -210,11 +219,11 @@
             if (f.checked && gewaehlt.length >= b.max) { f.checked = false; info.textContent = 'Drei sind das Maximum. Nimm erst eine andere Auswahl weg.'; return; }
             info.textContent = '';
             gewaehlt = f.checked ? gewaehlt.concat(o) : gewaehlt.filter(function (x) { return x !== o; });
-            geraet.setz(b.speicher, gewaehlt); frei(gewaehlt.length > 0);
+            merk(b.speicher, gewaehlt); frei(gewaehlt.length > 0);
           });
           return h('label', { class: 'option' }, f, h('span', null, o));
         });
-        return [p(b.hinweis), h('div', { class: 'optionen' }, felder), info, nurGeraet()];
+        return [p(b.hinweis), h('div', { class: 'optionen' }, felder), info, nurDu()];
       },
       selbsttest: function (b, frei) {
         var w = lokal.test = lokal.test || [], ergebnis = h('div', { class: 'ergebnis', role: 'status' });
@@ -223,7 +232,7 @@
           var summe = {}; b.saetze.forEach(function (s, i) { summe[s[0]] = (summe[s[0]] || 0) + w[i]; });
           var max = Math.max.apply(null, Object.keys(summe).map(function (k) { return summe[k]; }));
           var oben = max < 3 ? [] : Object.keys(summe).filter(function (k) { return summe[k] === max; });
-          geraet.setz('muster', { oben: oben, summe: summe });
+          merk('muster', { oben: oben, summe: summe });
           ergebnis.replaceChildren(h('h2', null, !oben.length ? 'Keins der Muster sticht heraus' : 'Am ehesten: ' + oben.map(function (k) { return b.muster[k].name; }).join(' und ')));
           Object.keys(b.muster).forEach(function (k) {
             var fuell = h('span'); fuell.style.setProperty('--wert', (summe[k] / 6 * 100) + '%');
@@ -242,13 +251,13 @@
           })));
         });
         rechne();
-        return [nurGeraet(), p('Antworte aus dem Bauch heraus. Deine Antworten und das Ergebnis sehen wir nicht.')].concat(fragen, ergebnis);
+        return [nurDu(), p('Antworte aus dem Bauch heraus. Deine Antworten und das Ergebnis sehen wir nicht.')].concat(fragen, ergebnis);
       },
       aufgabe: function (b) {
         var teile = [];
-        if (b.zeigt === 'warum') teile.push(h('ul', { class: 'gross' }, (geraet.lies('warum') || []).map(function (w) { return h('li', null, w); })));
+        if (b.zeigt === 'warum') teile.push(h('ul', { class: 'gross' }, (eintraege.warum || []).map(function (w) { return h('li', null, w); })));
         if (b.zeigt === 'mustersatz') {
-          var test = e.bausteine.filter(function (x) { return x.typ === 'selbsttest'; })[0], m = geraet.lies('muster');
+          var test = e.bausteine.filter(function (x) { return x.typ === 'selbsttest'; })[0], m = eintraege.muster;
           var s = m && m.oben.length ? m.oben.map(function (k) { return test.muster[k].satz; }) : ['Ich entscheide selbst, was mir Geld bedeutet.'];
           teile.push(h('ul', { class: 'gross' }, s.map(function (x) { return h('li', null, x); })));
         }
@@ -276,9 +285,9 @@
     function zeile(a, b) { return h('div', null, h('dt', null, a), h('dd', null, b)); }
     var kopiert = h('span', { role: 'status' });
     var sicher = h('div', { class: 'sicher', hidden: true },
-      h('p', null, h('strong', null, 'Wirklich alles löschen?'), ' Dein Fortschritt, deine Antworten und deine Einwilligung werden sofort gelöscht. Dein Code funktioniert danach nicht mehr. Das lässt sich nicht rückgängig machen.'),
+      h('p', null, h('strong', null, 'Wirklich alles löschen?'), ' Dein Fortschritt, deine Antworten, deine Einträge und deine Einwilligung werden sofort gelöscht. Dein Code funktioniert danach nicht mehr. Das lässt sich nicht rückgängig machen.'),
       h('div', { class: 'knoepfe' }, aktion('Ja, alles löschen', 'btn-dark', function () {
-        return API.loeschen(code).then(function () { geraet.leeren(); code = stand = null; history.replaceState(null, '', '#start'); kopfzeile(); anmeldung('Deine Daten sind gelöscht. Danke, dass du dabei warst.'); });
+        return API.loeschen(zugang.anmeldung).then(function () { abmelden(); history.replaceState(null, '', '#start'); kopfzeile(); anmeldung('Deine Daten sind gelöscht. Danke, dass du dabei warst.'); });
       }), h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { sicher.hidden = true; } }, 'Abbrechen')));
     zeige(h('div', { class: 'wrap schmal seite' },
       h('h1', null, 'Deine Daten'),
@@ -291,16 +300,26 @@
           var o = fragen[a.frage] && fragen[a.frage].optionen.filter(function (x) { return x[0] === a.antwort; })[0];
           return h('li', null, (fragen[a.frage] ? fragen[a.frage].titel : a.frage) + ' Deine Antwort: ' + (o ? o[1] : a.antwort));
         })) : 'noch keine')),
-      p('Nur auf deinem Gerät liegen dein Warum und das Ergebnis vom Selbsttest. Die sehen wir nicht.'),
+      h('h2', null, 'Deine persönlichen Einträge'), nurDu(),
+      p('Diese Einträge liegen verschlüsselt in unserer Datenbank. Öffnen lassen sie sich nur mit deinem Code.'),
+      h('dl', { class: 'daten' },
+        zeile('Dein Warum', eintraege.warum && eintraege.warum.length ? h('ul', null, eintraege.warum.map(function (w) { return h('li', null, w); })) : 'noch nichts'),
+        zeile('Selbsttest', musterText())),
       h('div', { class: 'knoepfe' },
         h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () {
-          Promise.resolve().then(function () { return navigator.clipboard.writeText(JSON.stringify(stand, null, 2)); }).then(function () { kopiert.textContent = 'Kopiert.'; }, function () { kopiert.textContent = 'Kopieren geht in diesem Browser nicht.'; });
+          Promise.resolve().then(function () { return navigator.clipboard.writeText(JSON.stringify(Object.assign({}, stand, { eintraege: eintraege }), null, 2)); }).then(function () { kopiert.textContent = 'Kopiert.'; }, function () { kopiert.textContent = 'Kopieren geht in diesem Browser nicht.'; });
         } }, 'Daten kopieren'),
-        h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { geraet.leeren(); code = stand = null; geh('start'); } }, 'Abmelden')), kopiert,
-      h('p', { class: 'klein' }, 'Beim Abmelden werden dein Warum und dein Selbsttest von diesem Gerät gelöscht. Dein Fortschritt bleibt unter deinem Code gespeichert.'),
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { abmelden(); geh('start'); } }, 'Abmelden')), kopiert,
+      h('p', { class: 'klein' }, 'Nach dem Abmelden brauchst du deinen Code wieder. Heb ihn gut auf: Wir haben keine Kopie und können ihn dir nicht noch mal schicken.'),
       h('h2', null, 'Teilnahme beenden'),
-      p('Du kannst jederzeit aufhören, ohne Grund und ohne Nachteile. Den Eintrag mit deinem Namen in Anas Code-Liste löscht Ana, sobald dein Code weg ist.'),
+      p('Du kannst jederzeit aufhören, ohne Grund und ohne Nachteile. Danach löscht Ana auch deinen Namen aus der getrennten Liste.'),
       h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { sicher.hidden = false; sicher.querySelector('button').focus(); } }, 'Teilnahme beenden und Daten löschen'), sicher));
+  }
+
+  function musterText() {
+    var m = eintraege.muster, test = einheiten['m1-e3'].bausteine[0];
+    if (!m) return 'noch nichts';
+    return m.oben.length ? 'Am ehesten: ' + m.oben.map(function (k) { return test.muster[k].name; }).join(' und ') : 'Kein Muster sticht heraus';
   }
 
   /* ---------- Rechtstexte ---------- */
@@ -315,16 +334,17 @@
   function route() {
     var ziel = location.hash.slice(1) || 'start';
     if (ziel === 'datenschutz' || ziel === 'impressum') { rechtstext(ziel); return; }
-    code = code || geraet.lies('code');
-    if (!code) { stand = null; kopfzeile(); anmeldung(); return; }
-    (stand ? Promise.resolve() : neuLaden()).then(function () {
+    var haupt = geraet.lies();
+    if (!zugang && !haupt) { kopfzeile(); anmeldung(); return; }
+    (zugang ? Promise.resolve() : window.PILOT_TRESOR.ausHaupt(haupt).then(function (z) { zugang = z; }))
+      .then(function () { return stand ? null : neuLaden(); }).then(function () {
       kopfzeile();
       if (!stand.einwilligung) { einwilligung(false); return; }
       if (einheiten[ziel]) einheit(ziel);
       else if (ziel === 'daten') return neuLaden().then(daten);
       else start();
     }).catch(function (e) {
-      if (e.art === 'kein_zugang') { geraet.leeren(); code = stand = null; kopfzeile(); anmeldung(fehlertext.kein_zugang); return; }
+      if (e.art === 'kein_zugang') { abmelden(); kopfzeile(); anmeldung(fehlertext.kein_zugang); return; }
       zeige(h('div', { class: 'wrap schmal seite' }, h('h1', null, 'Gerade keine Verbindung'), p(meldung(e)), h('button', { class: 'btn btn-primary', type: 'button', onclick: route }, 'Noch mal versuchen')));
     });
   }

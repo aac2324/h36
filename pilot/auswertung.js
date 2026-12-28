@@ -84,14 +84,14 @@
             h('td', null, p.zugestimmt_am ? h('span', { class: 'punkte', role: 'img', 'aria-label': p.fertig.length + ' von ' + einheiten.length + ' fertig' }, einheiten.map(function (e) { return h('span', { class: p.fertig.indexOf(e.id) >= 0 ? 'fertig' : p.begonnen.indexOf(e.id) >= 0 ? 'offen' : '' }); })) : 'noch nicht zugestimmt'),
             h('td', null, her(p.letzte_aktivitaet)), h('td', null, v.length ? v.filter(function (a) { return a.richtig; }).length + ' von ' + Object.keys(fragen).length : '–'), h('td', null, p.zugestimmt_am ? (p.gespraech ? 'ja' : 'nein') : '–'), h('td', null, weg));
         })))),
-      h('p', { class: 'klein' }, 'Fehlt eine Nummer, hat die Person ihre Daten gelöscht. Dann lösch sie bitte auch aus deiner Liste mit Namen und Codes.'),
+      h('p', { class: 'klein' }, 'Fehlt eine Nummer, hat die Person ihre Daten gelöscht. Dann lösch sie bitte auch aus deiner Liste mit Namen und Nummern. Hat jemand den Code verloren, lösch die Nummer und gib einen neuen Code aus. Die Person fängt dann von vorn an.'),
 
       h('h2', null, 'Neue Codes'),
       h('form', { class: 'codes-form', onsubmit: function (ev) {
         ev.preventDefault();
         API.adminCodes(Number(anzahl.value)).then(function (neu) {
           var feld = h('textarea', { id: 'neue-codes', readonly: true, rows: String(Math.min(neu.length, 12)), 'aria-label': 'Neue Codes' }, neu.map(function (c) { return name(c.nr) + '\t' + c.code; }).join('\n'));
-          codes.replaceChildren(h('p', null, h('strong', null, 'Kopier sie jetzt in deine Liste.'), ' Sie werden nur dieses eine Mal angezeigt, in der Datenbank steht nur ein Prüfwert.'), feld);
+          codes.replaceChildren(h('p', null, h('strong', null, 'Gib jeder Person ihren Code und notier dir nur Name und Nummer.'), ' Bewahr die Codes danach nicht auf, denn mit ihnen lassen sich die persönlichen Einträge lesen. Sie werden nur dieses eine Mal angezeigt.'), feld);
           feld.select();
         }).catch(function (e) { codes.replaceChildren(h('p', { class: 'fehler' }, text(e))); });
       } }, h('label', { for: 'anzahl' }, 'Anzahl'), anzahl, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Codes erzeugen')), codes));

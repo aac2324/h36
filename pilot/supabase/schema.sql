@@ -4,11 +4,11 @@
 -- Grundsätze
 --  * Alle Tabellen liegen im Schema "pilot". Es ist nicht über die API erreichbar.
 --  * Der Browser kann nur die Funktionen unten aufrufen, nie Tabellen direkt lesen.
---  * Zugangscodes liegen nur als SHA-256-Hash vor. Sie sind zufällig und lang genug (31^12),
---    dass sie sich nicht erraten lassen.
+--  * Der Zugangscode kommt hier nie an. Der Browser berechnet daraus einen Anmeldewert, und auch
+--    der liegt nur als SHA-256-Prüfwert vor (siehe tresor.js).
+--  * Persönliche Einträge kommen verschlüsselt an. Der Schlüssel entsteht aus dem Code im Browser.
 --  * Ohne Einwilligung wird nichts über die Nutzung gespeichert.
 
-create extension if not exists pgcrypto with schema extensions;
 create schema if not exists pilot;
 revoke all on schema pilot from public, anon, authenticated;
 
@@ -17,7 +17,7 @@ revoke all on schema pilot from public, anon, authenticated;
 create table pilot.personen (
   id            uuid primary key default gen_random_uuid(),
   nr            int generated always as identity unique,   -- P01, P02 … wird nie neu vergeben
-  code_hash     bytea not null unique,
+  anmeldung_hash     bytea not null unique,
   angelegt      timestamptz not null default now(),
   letzte_aktivitaet timestamptz
 );
@@ -58,6 +58,13 @@ create table pilot.antworten (
   primary key (person, zeitpunkt, frage)
 );
 
+-- Persönliche Einträge (Warum, Selbsttest, später Geld-Tagebuch), AES-256-GCM, für uns nicht lesbar
+create table pilot.eintraege (
+  person        uuid primary key references pilot.personen on delete cascade,
+  inhalt        text not null check (length(inhalt) <= 200000 and inhalt ~ '^[A-Za-z0-9+/=]+[.][A-Za-z0-9+/=]+$'),
+  geaendert     timestamptz not null default now()
+);
+
 create table pilot.admins (nutzer uuid primary key);
 
 -- Zweite Sicherung, falls jemand das Schema später versehentlich freigibt.
@@ -67,27 +74,27 @@ alter table pilot.einheiten      enable row level security;
 alter table pilot.fortschritt    enable row level security;
 alter table pilot.fragen         enable row level security;
 alter table pilot.antworten      enable row level security;
+alter table pilot.eintraege      enable row level security;
 alter table pilot.admins         enable row level security;
 
 -- ---------- Interne Helfer ----------
 
-create function pilot.hash(p_code text) returns bytea
+create function pilot.pruefwert(p_anmeldung text) returns bytea
 language sql immutable set search_path = '' as $$
-  select pg_catalog.sha256(pg_catalog.convert_to(
-    pg_catalog.regexp_replace(pg_catalog.upper(coalesce(p_code, '')), '[^A-Z0-9]', '', 'g'), 'UTF8'));
+  select pg_catalog.sha256(pg_catalog.convert_to(coalesce(p_anmeldung, ''), 'UTF8'));
 $$;
 
-create function pilot.person(p_code text) returns uuid
+create function pilot.person(p_anmeldung text) returns uuid
 language sql stable set search_path = '' as $$
-  select id from pilot.personen where code_hash = pilot.hash(p_code);
+  select id from pilot.personen where anmeldung_hash = pilot.pruefwert(p_anmeldung);
 $$;
 
 -- Person nur, wenn Code gültig und Einwilligung vorhanden
-create function pilot.person_mit_einwilligung(p_code text) returns uuid
+create function pilot.person_mit_einwilligung(p_anmeldung text) returns uuid
 language plpgsql stable set search_path = '' as $$
 declare v uuid;
 begin
-  select e.person into v from pilot.einwilligungen e where e.person = pilot.person(p_code);
+  select e.person into v from pilot.einwilligungen e where e.person = pilot.person(p_anmeldung);
   if v is null then raise exception 'kein_zugang' using errcode = 'P0001'; end if;
   return v;
 end $$;
@@ -103,9 +110,9 @@ end $$;
 -- ---------- Funktionen für Testnutzer:innen ----------
 
 -- Prüft den Code und liefert den eigenen Stand. Schreibt nichts.
-create function public.pilot_stand(p_code text) returns jsonb
+create function public.pilot_stand(p_anmeldung text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare v uuid := pilot.person(p_code);
+declare v uuid := pilot.person(p_anmeldung);
 begin
   if v is null then return jsonb_build_object('gueltig', false); end if;
   return jsonb_build_object(
@@ -117,13 +124,14 @@ begin
     'fortschritt', coalesce((select jsonb_agg(jsonb_build_object('einheit', einheit, 'begonnen', begonnen, 'fertig', fertig) order by begonnen)
                      from pilot.fortschritt where person = v), '[]'),
     'antworten', coalesce((select jsonb_agg(jsonb_build_object('zeitpunkt', zeitpunkt, 'frage', frage, 'antwort', antwort, 'am', am) order by am, frage)
-                     from pilot.antworten where person = v), '[]'));
+                     from pilot.antworten where person = v), '[]'),
+    'eintraege', (select inhalt from pilot.eintraege where person = v));
 end $$;
 
-create function public.pilot_einwilligen(p_code text, p_textversion text, p_mindestens_16 boolean,
+create function public.pilot_einwilligen(p_anmeldung text, p_textversion text, p_mindestens_16 boolean,
                                          p_auswertung boolean, p_gespraech boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v uuid := pilot.person(p_code);
+declare v uuid := pilot.person(p_anmeldung);
 begin
   if v is null then raise exception 'kein_zugang' using errcode = 'P0001'; end if;
   if p_mindestens_16 is not true or p_auswertung is not true then
@@ -134,9 +142,9 @@ begin
   on conflict (person) do nothing;
 end $$;
 
-create function public.pilot_einheit(p_code text, p_einheit text, p_fertig boolean) returns void
+create function public.pilot_einheit(p_anmeldung text, p_einheit text, p_fertig boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v uuid := pilot.person_mit_einwilligung(p_code);
+declare v uuid := pilot.person_mit_einwilligung(p_anmeldung);
 begin
   insert into pilot.fortschritt as f (person, einheit, fertig)
   values (v, p_einheit, case when p_fertig then now() end)
@@ -145,9 +153,9 @@ begin
 end $$;
 
 -- p_antworten: {"schufa": 1, "inflation": 9}. Die erste Antwort zählt.
-create function public.pilot_antworten(p_code text, p_zeitpunkt text, p_antworten jsonb) returns void
+create function public.pilot_antworten(p_anmeldung text, p_zeitpunkt text, p_antworten jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v uuid := pilot.person_mit_einwilligung(p_code);
+declare v uuid := pilot.person_mit_einwilligung(p_anmeldung);
         r record; f pilot.fragen;
 begin
   if jsonb_typeof(p_antworten) is distinct from 'object' then
@@ -169,10 +177,18 @@ begin
   update pilot.personen set letzte_aktivitaet = now() where id = v;
 end $$;
 
--- Widerruf: löscht alles zu diesem Code. Der Code ist danach ungültig.
-create function public.pilot_loeschen(p_code text) returns void
+create function public.pilot_eintraege(p_anmeldung text, p_inhalt text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v uuid := pilot.person(p_code);
+declare v uuid := pilot.person_mit_einwilligung(p_anmeldung);
+begin
+  insert into pilot.eintraege (person, inhalt) values (v, p_inhalt)
+  on conflict (person) do update set inhalt = excluded.inhalt, geaendert = now();
+end $$;
+
+-- Widerruf: löscht alles zu diesem Code. Der Code ist danach ungültig.
+create function public.pilot_loeschen(p_anmeldung text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v uuid := pilot.person(p_anmeldung);
 begin
   if v is null then raise exception 'kein_zugang' using errcode = 'P0001'; end if;
   delete from pilot.personen where id = v;
@@ -198,25 +214,19 @@ begin
     from pilot.personen p left join pilot.einwilligungen e on e.person = p.id), '[]');
 end $$;
 
--- Erzeugt neue Codes und zeigt sie genau einmal im Klartext.
-create function public.pilot_admin_codes(p_anzahl int) returns jsonb
+-- Legt neue Zugänge an. Die Codes entstehen im Browser, hier kommen nur die Anmeldewerte an.
+create function public.pilot_admin_zugaenge(p_anmeldungen text[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare zeichen constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  -- 31 Zeichen, ohne 0 O 1 I L
-        ergebnis jsonb := '[]'; c text; b int; n int;
+declare ergebnis jsonb := '[]'; a text; n int;
 begin
   perform pilot.nur_admin();
-  if p_anzahl is null or p_anzahl not between 1 and 30 then
+  if coalesce(cardinality(p_anmeldungen), 0) not between 1 and 30 then
     raise exception 'ungueltige_anzahl' using errcode = 'P0001';
   end if;
-  for i in 1..p_anzahl loop
-    c := '';
-    while length(c) < 12 loop
-      b := get_byte(extensions.gen_random_bytes(1), 0);
-      if b < 248 then c := c || substr(zeichen, b % 31 + 1, 1); end if;  -- 248 = 8 * 31, daher gleichverteilt
-    end loop;
-    insert into pilot.personen (code_hash) values (pilot.hash(c)) returning nr into n;
-    ergebnis := ergebnis || jsonb_build_object('nr', n,
-      'code', substr(c, 1, 4) || '-' || substr(c, 5, 4) || '-' || substr(c, 9, 4));
+  foreach a in array p_anmeldungen loop
+    if a is null or a !~ '^[0-9a-f]{64}$' then raise exception 'ungueltige_anmeldung' using errcode = 'P0001'; end if;
+    insert into pilot.personen (anmeldung_hash) values (pilot.pruefwert(a)) returning nr into n;
+    ergebnis := ergebnis || to_jsonb(n);
   end loop;
   return ergebnis;
 end $$;
@@ -237,16 +247,18 @@ revoke all on function public.pilot_stand(text)                                 
 revoke all on function public.pilot_einwilligen(text, text, boolean, boolean, boolean) from public, anon, authenticated;
 revoke all on function public.pilot_einheit(text, text, boolean)                      from public, anon, authenticated;
 revoke all on function public.pilot_antworten(text, text, jsonb)                      from public, anon, authenticated;
+revoke all on function public.pilot_eintraege(text, text)                             from public, anon, authenticated;
 revoke all on function public.pilot_loeschen(text)                                    from public, anon, authenticated;
 revoke all on function public.pilot_admin_uebersicht()                                from public, anon, authenticated;
-revoke all on function public.pilot_admin_codes(int)                                  from public, anon, authenticated;
+revoke all on function public.pilot_admin_zugaenge(text[])                          from public, anon, authenticated;
 revoke all on function public.pilot_admin_loeschen(int)                               from public, anon, authenticated;
 
 grant execute on function public.pilot_stand(text)                                       to anon;
 grant execute on function public.pilot_einwilligen(text, text, boolean, boolean, boolean) to anon;
 grant execute on function public.pilot_einheit(text, text, boolean)                      to anon;
 grant execute on function public.pilot_antworten(text, text, jsonb)                      to anon;
+grant execute on function public.pilot_eintraege(text, text)                             to anon;
 grant execute on function public.pilot_loeschen(text)                                    to anon;
 grant execute on function public.pilot_admin_uebersicht()  to authenticated;
-grant execute on function public.pilot_admin_codes(int)    to authenticated;
+grant execute on function public.pilot_admin_zugaenge(text[]) to authenticated;
 grant execute on function public.pilot_admin_loeschen(int) to authenticated;

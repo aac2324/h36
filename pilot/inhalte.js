@@ -1,5 +1,5 @@
 /* Inhalte des Piloten als Daten, getrennt vom App-Code (Inhaltsmodell aus der Projektbeschreibung).
-   Baustein-Typen: text, frage (Wissenstest, wird gespeichert), mythos, auswahl und selbsttest (bleiben auf dem Gerät), aufgabe. */
+   Baustein-Typen: text, frage (Wissenstest, wird gespeichert), mythos, auswahl und selbsttest (verschlüsselt, nur für die Person lesbar), aufgabe. */
 window.PILOT_INHALTE = {
   stand: 'Dezember 2026',
 

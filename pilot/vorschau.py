@@ -14,7 +14,7 @@ seite = seite.replace('<link rel="icon" type="image/svg+xml" href="favicon.svg">
 seite = seite.replace('<header class="oben">', '<div class="wechsel" role="group" aria-label="Ansicht"><button type="button" id="sicht-app" aria-pressed="true">App für Testnutzer:innen</button><button type="button" id="sicht-auswertung" aria-pressed="false">Auswertung für Ana</button></div>\n<header class="oben">', 1)
 seite = seite.replace('<footer class="unten">', '<main id="auswertung" hidden></main>\n<footer class="unten">', 1)
 konfig = re.sub(r"modus: '\w+'", "modus: 'demo'", lies('config.js'))
-skripte = [konfig] + [lies(n) for n in ('inhalte.js', 'api.js', 'app.js', 'auswertung.js')] + ['''
+skripte = [konfig] + [lies(n) for n in ('inhalte.js', 'tresor.js', 'api.js', 'app.js', 'auswertung.js')] + ['''
 (function(){var a=document.getElementById('sicht-app'),b=document.getElementById('sicht-auswertung');
 function sicht(x){document.getElementById('app').hidden=x;document.querySelector('.oben').hidden=x;document.getElementById('auswertung').hidden=!x;a.setAttribute('aria-pressed',!x);b.setAttribute('aria-pressed',x);if(x)window.PILOT_AUSWERTUNG();window.scrollTo(0,0);}
 a.onclick=function(){sicht(false)};b.onclick=function(){sicht(true)};window.addEventListener('hashchange',function(){sicht(false)});})();''']
