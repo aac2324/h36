@@ -111,7 +111,7 @@
       h('h1', null, 'Bevor du startest'),
       h('p', { class: 'lead' }, 'Du testest den Lebensführerschein als eine der ersten Personen. Damit wir ihn verbessern können, möchten wir sehen, wie du ihn nutzt. Dafür brauchen wir dein Okay.'),
       haken(alter, 'Ich bin mindestens 16 Jahre alt.', '(Pflicht)'),
-      haken(auswertung, 'Ich bin einverstanden, dass Ana Goldbeck (Lebensführerschein) meinen Lernfortschritt, meine letzte Aktivität, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Ich weiß, dass Ana den Code mir zuordnen kann.', '(Pflicht für die Teilnahme)'),
+      haken(auswertung, 'Ich bin einverstanden, dass das Lebensführerschein-Team meinen Lernfortschritt, meine letzte Aktivität, meine Testergebnisse und meine Antwort auf die Empfehlungsfrage unter meinem Zugangscode speichert und auswertet, um das Programm zu testen und zu verbessern. Ich weiß, dass der Code mir zugeordnet werden kann.', '(Pflicht für die Teilnahme)'),
       haken(gespraech, 'Ana darf mich für ein kurzes Gespräch über meine Erfahrungen kontaktieren.', '(Freiwillig)'),
       h('p', null, 'Mitmachen ist freiwillig. Du kannst deine Einwilligung jederzeit widerrufen, ohne Nachteile: unter „Deine Daten“ oder mit einer Nachricht an kontakt@h36.group. Alle Details stehen im ', h('a', { href: '#datenschutz', onclick: function (e) { e.preventDefault(); rechtstext('datenschutz', function () { app.replaceChildren(hier); window.scrollTo(0, 0); }); } }, 'Datenschutzhinweis'), '.'),
       info,
